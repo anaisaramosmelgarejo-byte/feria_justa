@@ -2,6 +2,8 @@
 Si cambian precios en el Excel, hay que actualizarlos también aquí."""
 
 PRECIOS_OTROS = {
+    'Cebolla blanca (kg)': 1000,
+    'Cebolla morada (kg)': 1500,
     'Acelga (unid.)': 1000,
     'Achicoria (unid.)': 1400,
     'Albahaca (unid.)': 933,
