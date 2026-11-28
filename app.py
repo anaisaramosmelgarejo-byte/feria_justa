@@ -243,9 +243,32 @@ elif pagina == "Mi despensa":
                 nuevo[p] = st.number_input(f"{lg.nombre(p)} ({lg.abrev(p)})", 0.0, 1000.0,
                                            float(despensa.get(p, 0.0)),
                                            step=0.5 if lg.UNIDADES[p] == "kg" else 1.0, key=f"desp_{p}")
-    if st.button("Guardar despensa", type="primary"):
-        db.guardar_despensa(uid, nuevo)
+    st.subheader("Otros productos en mi despensa")
+    st.caption("Agrega una fila, elige el producto y anota cuánto tienes. La unidad aparece junto al nombre. "
+               "Esta tabla es un registro: no descuenta las cantidades de Otros productos al planificar.")
+    guardados = [(p, c) for p, c in despensa.items() if p in lg.PRECIOS_OTROS and c > 0]
+    version = st.session_state.get("version_despensa", 0)
+    tabla = st.data_editor(
+        pd.DataFrame({"Producto": pd.Series([p for p, _ in guardados], dtype="str"),
+                      "Cantidad": pd.Series([c for _, c in guardados], dtype="float")}),
+        num_rows="dynamic", hide_index=True, width="stretch", key=f"despensa_otros_{version}",
+        column_config={
+            "Producto": st.column_config.SelectboxColumn(options=list(lg.PRECIOS_OTROS)),
+            "Cantidad": st.column_config.NumberColumn(min_value=0.0),
+        })
+    if st.session_state.pop("despensa_guardada", False):
         st.success("Despensa guardada.")
+    if st.button("Guardar despensa", type="primary"):
+        try:
+            nuevo.update(lg.despensa_otros(tabla.to_dict("records"), despensa))
+        except ValueError as e:
+            st.error(str(e))
+        else:
+            db.guardar_despensa(uid, nuevo)
+            st.session_state["version_despensa"] = version + 1
+            st.session_state["despensa_guardada"] = True
+            st.session_state.pop("resultado", None)
+            st.rerun()
 
 # ================= HISTORIAL =================
 elif pagina == "Historial":

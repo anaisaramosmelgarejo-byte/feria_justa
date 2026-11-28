@@ -93,6 +93,26 @@ def agregar_extras(df, total, presupuesto, extras):
     return df, total, fc.evaluar_presupuesto(total, presupuesto)
 
 
+def despensa_otros(filas, actual):
+    """Convierte la tabla de otros productos en {producto: cantidad}.
+    Las filas borradas quedan en 0."""
+    stock = {p: 0.0 for p in actual if p in PRECIOS_OTROS}
+    vistos = set()
+    for x in filas:
+        p, c = x["Producto"], x["Cantidad"]
+        if (pd.isna(p) or not p) and pd.isna(c):
+            continue
+        if p not in PRECIOS_OTROS or pd.isna(c) or c < 0:
+            raise ValueError("En cada fila elige un producto y anota la cantidad.")
+        if p in vistos:
+            raise ValueError(f"{p} está repetido. Déjalo en una sola fila.")
+        if p.endswith("(unid.)") and not float(c).is_integer():
+            raise ValueError(f"{p}: las unidades deben ser un número entero.")
+        vistos.add(p)
+        stock[p] = float(c)
+    return stock
+
+
 def comparar(integrantes, precios):
     """Usa las matrices de Dafne. Devuelve (matriz por persona, matriz del hogar, costo por escenario)."""
     base = mf.crear_matriz_consumo()
