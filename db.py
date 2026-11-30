@@ -3,8 +3,18 @@ import hmac
 import os
 import sqlite3
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 DB = "feria_justa.db"
+
+
+def _ahora():
+    """Hora de Chile (el servidor de la nube suele usar UTC).
+    Si el sistema no tiene la zona horaria instalada, usa la hora del servidor."""
+    try:
+        return datetime.now(ZoneInfo("America/Santiago"))
+    except Exception:
+        return datetime.now()
 
 
 def conectar():
@@ -87,7 +97,8 @@ def obtener_despensa(uid):
 
 
 def guardar_despensa(uid, stock):
-    """Reemplaza las cantidades de la despensa. stock = {producto: kg}"""
+    """Actualiza las cantidades de los productos recibidos; no borra los demás.
+    stock = {producto: cantidad}"""
     con = conectar()
     for producto, kg in stock.items():
         con.execute("""INSERT INTO despensa (usuario_id, producto, kg) VALUES (?,?,?)
@@ -103,10 +114,10 @@ def registrar_compra(uid, filas, total):
     y suma lo comprado a la despensa."""
     con = conectar()
     cur = con.execute("INSERT INTO compras (usuario_id, fecha, total) VALUES (?,?,?)",
-                      (uid, datetime.now().strftime("%Y-%m-%d %H:%M"), total))
+                      (uid, _ahora().strftime("%Y-%m-%d %H:%M"), total))
     compra_id = cur.lastrowid
     for f in filas:
-        con.execute("INSERT INTO compras_detalle VALUES (?,?,?,?)",
+        con.execute("INSERT INTO compras_detalle (compra_id, producto, kg, subtotal) VALUES (?,?,?,?)",
                     (compra_id, f["producto"], f["kg"], f["subtotal"]))
         con.execute("""INSERT INTO despensa (usuario_id, producto, kg) VALUES (?,?,?)
                        ON CONFLICT(usuario_id, producto) DO UPDATE SET kg = kg + excluded.kg""",
@@ -123,9 +134,13 @@ def historial(uid):
     return [dict(f) for f in filas]
 
 
-def detalle_compra(compra_id):
+def detalle_compra(uid, compra_id):
+    """Detalle de una compra, solo si pertenece a ese usuario."""
     con = conectar()
-    filas = con.execute("SELECT producto, kg, subtotal FROM compras_detalle WHERE compra_id = ?",
-                        (compra_id,)).fetchall()
+    filas = con.execute("""SELECT d.producto, d.kg, d.subtotal
+                           FROM compras_detalle d
+                           JOIN compras c ON c.id = d.compra_id
+                           WHERE d.compra_id = ? AND c.usuario_id = ?""",
+                        (compra_id, uid)).fetchall()
     con.close()
     return [dict(f) for f in filas]

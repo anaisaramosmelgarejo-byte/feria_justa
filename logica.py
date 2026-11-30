@@ -70,21 +70,34 @@ def calcular_lista(productos, escenario, integrantes, existencias, precios, pres
     return df, r["total"], r["presupuesto"]
 
 
-def agregar_extras(df, total, presupuesto, extras):
-    """Suma a la lista los otros productos con precio (no usan matrices ni despensa)."""
-    filas = []
+def agregar_extras(df, total, presupuesto, extras, existencias=None):
+    """Suma a la lista los otros productos con precio (no usan matrices).
+
+    Descuenta lo que haya en la despensa (existencias = {producto: cantidad}),
+    con las mismas reglas de Jazmin que los productos del catálogo
+    (descontar_existencias y redondear_compra). Si un producto viene en varias
+    filas, primero se suman y después se descuenta la despensa una sola vez.
+    """
+    existencias = existencias or {}
+    pedidos = {}
     for x in extras:
         producto = x["Producto"]
         if producto not in PRECIOS_OTROS or pd.isna(x["Cantidad"]) or x["Cantidad"] <= 0:
             raise ValueError("En Otros productos elige el producto y una cantidad mayor que 0.")
-        unidad = "kg" if producto.endswith("(kg)") else "unid."
-        cantidad, precio = float(x["Cantidad"]), PRECIOS_OTROS[producto]
-        if unidad == "unid." and not cantidad.is_integer():
+        cantidad = float(x["Cantidad"])
+        if not producto.endswith("(kg)") and not cantidad.is_integer():
             raise ValueError(f"{producto}: las unidades deben ser un número entero.")
-        subtotal = fc.calcular_subtotal(cantidad, precio)
-        filas.append({"Producto": producto, "Unidad": "kg" if unidad == "kg" else "unidades",
-                      "Necesito": cantidad, "En casa": 0, "Comprar": cantidad,
-                      "Precio": precio, "Subtotal": subtotal})
+        pedidos[producto] = pedidos.get(producto, 0.0) + cantidad
+
+    filas = []
+    for producto, cantidad in pedidos.items():
+        unidad = "kg" if producto.endswith("(kg)") else "unidades"
+        en_casa = float(existencias.get(producto, 0))
+        comprar = fc.redondear_compra(fc.descontar_existencias(cantidad, en_casa), unidad)
+        precio = PRECIOS_OTROS[producto]
+        filas.append({"Producto": producto, "Unidad": unidad, "Necesito": cantidad,
+                      "En casa": en_casa, "Comprar": comprar,
+                      "Precio": precio, "Subtotal": fc.calcular_subtotal(comprar, precio)})
     if not filas:
         return df, total, fc.evaluar_presupuesto(total, presupuesto)
     nuevas = pd.DataFrame(filas)

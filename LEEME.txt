@@ -1,0 +1,31 @@
+FERIA JUSTA - archivos corregidos
+=================================
+
+Copia estos archivos a la carpeta de tu repositorio, reemplazando los que ya tienes:
+
+  app.py                 interfaz (ahora descuenta la despensa tambien en "Otros productos")
+  logica.py              agregar_extras descuenta lo que hay en la despensa
+  db.py                  hora de Chile en el historial; detalle_compra solo del dueno
+  test_integracion.py    pruebas nuevas (extras, despensa, base de datos)
+  requirements.txt       version minima de streamlit (opcional)
+  requirements-dev.txt   para pruebas y generar_catalogo.py (opcional)
+
+NO tocan: catalogo.py, funciones_calculo.py, matrices_feria.py, precios_otros.py,
+generar_catalogo.py, plantilla_productos.xlsx, portada.png ni .streamlit/.
+
+Que se corrigio
+---------------
+1. "Otros productos" ahora descuenta lo que tengas en Mi despensa.
+   Si pides 3 kg de cebolla y tienes 1 kg, la lista dice 2 kg. Si tienes todo, dice "ya lo tienes".
+   Si pones el mismo producto en dos filas, se suman antes de descontar.
+2. Historial: la columna Cantidad muestra "2 kg" o "3 unid." tambien para otros productos.
+3. Historial: la fecha usa hora de Chile (el servidor de la nube usa UTC).
+4. db.detalle_compra(uid, compra_id) solo devuelve compras del usuario que pregunta.
+5. Textos de la app actualizados (ya no dicen que la tabla de la despensa es solo un registro).
+
+Como probarlo
+-------------
+   python -m unittest test_funciones_calculo test_matrices_feria test_integracion
+
+Luego sube los cambios a GitHub (commit y push). Streamlit Cloud vuelve a desplegar solo.
+Nota: la despensa no baja sola cuando consumes; ajustala en "Mi despensa" antes de la proxima compra.

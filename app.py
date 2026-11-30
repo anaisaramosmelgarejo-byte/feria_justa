@@ -149,7 +149,7 @@ st.sidebar.caption("Cantidades y precios son estimaciones de ejemplo, sujetos a 
 
 # ================= PLANIFICAR =================
 if pagina == "Planificar compra":
-    portada("🛒 Tu compra de la semana", "Cuéntanos cómo es tu hogar. Para los productos del cuadro Productos, descontamos lo que tengas en Mi despensa.")
+    portada("🛒 Tu compra de la semana", "Cuéntanos cómo es tu hogar. Descontamos lo que tengas en Mi despensa.")
     despensa = db.obtener_despensa(uid)
 
     with st.container(border=True, key="planificar"):
@@ -162,7 +162,8 @@ if pagina == "Planificar compra":
         opciones = lg.productos_de(cats)
         productos = st.multiselect("Productos", opciones, default=opciones[:8], format_func=lg.nombre)
         st.markdown("**Otros productos (escribe los que quieras)**")
-        st.caption("Elige el producto y anota la cantidad total. El precio se pone solo.")
+        st.caption("Elige el producto y anota la cantidad total. El precio se pone solo "
+                   "y se descuenta lo que tengas en tu despensa.")
         otros = st.data_editor(
             pd.DataFrame({"Producto": pd.Series(dtype="str"), "Cantidad": pd.Series(dtype="float")}),
             num_rows="dynamic", hide_index=True, width="stretch", key="otros_lista",
@@ -188,7 +189,7 @@ if pagina == "Planificar compra":
             st.stop()
         try:
             df, total, ev = lg.calcular_lista(productos, escenario, integrantes, existencias, precios, presupuesto)
-            df, total, ev = lg.agregar_extras(df, total, presupuesto, extras)
+            df, total, ev = lg.agregar_extras(df, total, presupuesto, extras, despensa)
         except ValueError as e:
             st.error(str(e))
             st.stop()
@@ -245,7 +246,7 @@ elif pagina == "Mi despensa":
                                            step=0.5 if lg.UNIDADES[p] == "kg" else 1.0, key=f"desp_{p}")
     st.subheader("Otros productos en mi despensa")
     st.caption("Agrega una fila, elige el producto y anota cuánto tienes. La unidad aparece junto al nombre. "
-               "Esta tabla es un registro: no descuenta las cantidades de Otros productos al planificar.")
+               "Estas cantidades también se descuentan al planificar tu compra.")
     guardados = [(p, c) for p, c in despensa.items() if p in lg.PRECIOS_OTROS and c > 0]
     version = st.session_state.get("version_despensa", 0)
     tabla = st.data_editor(
@@ -282,8 +283,8 @@ elif pagina == "Historial":
                      column_config={"Total": st.column_config.NumberColumn(format="$%d")})
         elegida = st.selectbox("Ver el detalle de la compra N°", [c["id"] for c in compras])
         detalle = pd.DataFrame([{"Producto": lg.nombre(d["producto"]),
-                                 "Cantidad": lg.cantidad_txt(d["kg"], d["producto"]) if d["producto"] in lg.UNIDADES else d["kg"],
-                                 "Subtotal": d["subtotal"]} for d in db.detalle_compra(elegida)])
+                                 "Cantidad": lg.cantidad_txt(d["kg"], d["producto"]),
+                                 "Subtotal": d["subtotal"]} for d in db.detalle_compra(uid, elegida)])
         st.dataframe(detalle, hide_index=True, width="stretch",
                      column_config={"Subtotal": st.column_config.NumberColumn(format="$%d")})
 
