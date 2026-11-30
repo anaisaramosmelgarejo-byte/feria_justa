@@ -6,6 +6,7 @@ import unittest
 
 import db
 import logica as lg
+from consumo_otros import CONSUMO_OTROS
 from precios_otros import PRECIOS_OTROS
 
 
@@ -107,6 +108,64 @@ class TestExtras(unittest.TestCase):
                      {"Producto": "Acelga (unid.)", "Cantidad": 1.5}):
             with self.assertRaises(ValueError):
                 lg.agregar_extras(df, total, 10000, [malo])
+
+
+class TestEstimados(unittest.TestCase):
+    def _vacia(self):
+        return lg.calcular_lista([], "medio", 3, {}, {}, 15000)
+
+    def test_cebolla_para_tres_personas(self):
+        df, total, ev = self._vacia()
+        df, total, ev = lg.agregar_estimados(df, total, 15000, ["Cebolla blanca (kg)"], "medio", 3)
+        fila = df.iloc[0]
+        self.assertAlmostEqual(fila["Necesito"], 0.6)   # 0,2 kg por persona x 3
+        self.assertAlmostEqual(fila["Comprar"], 0.6)
+        self.assertEqual(total, 600)                    # 0,6 kg x $1.000
+
+    def test_cambia_con_integrantes_y_consumo(self):
+        for integrantes, escenario, esperado in ((1, "bajo", 0.1), (3, "alto", 0.9), (5, "medio", 1.0)):
+            df, total, _ = lg.calcular_lista([], escenario, integrantes, {}, {}, 15000)
+            df, total, _ = lg.agregar_estimados(df, total, 15000, ["Cebolla blanca (kg)"], escenario, integrantes)
+            self.assertAlmostEqual(df["Comprar"].iloc[0], esperado)
+
+    def test_descuenta_despensa(self):
+        df, total, _ = self._vacia()
+        df, total, _ = lg.agregar_estimados(df, total, 15000, ["Cebolla blanca (kg)"], "medio", 3,
+                                            {"Cebolla blanca (kg)": 0.25})
+        self.assertAlmostEqual(df["Comprar"].iloc[0], 0.4)   # 0,6 - 0,25 = 0,35 -> sube a 0,4
+        self.assertEqual(total, 400)
+
+    def test_despensa_cubre_todo(self):
+        df, total, _ = self._vacia()
+        df, total, _ = lg.agregar_estimados(df, total, 15000, ["Cebolla blanca (kg)"], "medio", 3,
+                                            {"Cebolla blanca (kg)": 1.0})
+        self.assertEqual(df["Comprar"].iloc[0], 0)
+        self.assertEqual(total, 0)
+
+    def test_se_suma_a_la_lista_del_catalogo(self):
+        df, total, ev = lg.calcular_lista(["manzanas"], "medio", 3, {}, {"manzanas": 200}, 15000)  # 6 x 200
+        df, total, ev = lg.agregar_estimados(df, total, 15000,
+                                             ["Cebolla blanca (kg)", "Cebolla morada (kg)"], "medio", 3)
+        self.assertEqual(len(df), 3)
+        self.assertEqual(total, 1200 + 600 + 450)       # morada: 0,1 x 3 = 0,3 kg x $1.500
+        self.assertEqual(ev["diferencia"], 15000 - 2250)
+
+    def test_errores(self):
+        df, total, _ = self._vacia()
+        with self.assertRaises(ValueError):
+            lg.agregar_estimados(df, total, 15000, ["Pizza"], "medio", 3)
+        with self.assertRaises(ValueError):
+            lg.agregar_estimados(df, total, 15000, ["Acelga (unid.)"], "medio", 3)   # sin estimación
+        with self.assertRaises(ValueError):
+            lg.agregar_estimados(df, total, 15000, ["Cebolla blanca (kg)"], "extremo", 3)
+        with self.assertRaises(ValueError):
+            lg.agregar_estimados(df, total, 15000, ["Cebolla blanca (kg)"], "medio", 0)
+
+    def test_consumo_otros_coherente(self):
+        for nombre, (bajo, medio, alto) in CONSUMO_OTROS.items():
+            self.assertIn(nombre, PRECIOS_OTROS, nombre)
+            self.assertTrue(0 <= bajo <= medio <= alto, nombre)
+            self.assertFalse(nombre.endswith("(unid.)") and any(x != int(x) for x in (bajo, medio, alto)), nombre)
 
 
 class TestDespensaOtros(unittest.TestCase):

@@ -3,8 +3,9 @@ FERIA JUSTA - archivos corregidos
 
 Copia estos archivos a la carpeta de tu repositorio, reemplazando los que ya tienes:
 
-  app.py                 interfaz (ahora descuenta la despensa tambien en "Otros productos")
-  logica.py              agregar_extras descuenta lo que hay en la despensa
+  app.py                 interfaz (despensa en "Otros productos" + selector de cantidad estimada)
+  logica.py              agregar_extras descuenta la despensa; agregar_estimados calcula cuanto necesita el hogar
+  consumo_otros.py       NUEVO: consumo por persona de la cebolla (editable, valores de ejemplo)
   db.py                  hora de Chile en el historial; detalle_compra solo del dueno
   test_integracion.py    pruebas nuevas (extras, despensa, base de datos)
   requirements.txt       version minima de streamlit (opcional)
@@ -21,7 +22,11 @@ Que se corrigio
 2. Historial: la columna Cantidad muestra "2 kg" o "3 unid." tambien para otros productos.
 3. Historial: la fecha usa hora de Chile (el servidor de la nube usa UTC).
 4. db.detalle_compra(uid, compra_id) solo devuelve compras del usuario que pregunta.
-5. Textos de la app actualizados (ya no dicen que la tabla de la despensa es solo un registro).
+5. NUEVO: la app estima cuanta cebolla blanca y morada necesita tu hogar (selector "Otros productos con
+   cantidad estimada"). Ej.: 3 personas, consumo medio -> 0,6 kg de cebolla blanca. Tambien descuenta la despensa.
+   Los consumos de consumo_otros.py son valores de EJEMPLO que puse yo; cambialos si quieres.
+   Para estimar otro producto, agrega una linea en consumo_otros.py (el nombre debe existir en precios_otros.py).
+6. Textos de la app actualizados (ya no dicen que la tabla de la despensa es solo un registro).
 
 Como probarlo
 -------------

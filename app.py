@@ -161,6 +161,9 @@ if pagina == "Planificar compra":
         cats = st.multiselect("Categorías", lg.CATEGORIAS, default=lg.CATEGORIAS, format_func=etiqueta)
         opciones = lg.productos_de(cats)
         productos = st.multiselect("Productos", opciones, default=opciones[:8], format_func=lg.nombre)
+        estimados = st.multiselect("Otros productos con cantidad estimada", list(lg.CONSUMO_OTROS),
+                                   default=list(lg.CONSUMO_OTROS), format_func=lg.nombre,
+                                   help="Calculamos cuánto necesita tu hogar, igual que con los productos de arriba.")
         st.markdown("**Otros productos (escribe los que quieras)**")
         st.caption("Elige el producto y anota la cantidad total. El precio se pone solo "
                    "y se descuenta lo que tengas en tu despensa.")
@@ -184,11 +187,17 @@ if pagina == "Planificar compra":
     if st.button("Calcular lista de compras", type="primary"):
         extras = [x for x in otros.to_dict("records")
                   if any(pd.notna(x[k]) and str(x[k]).strip() for k in ("Producto", "Cantidad"))]
-        if not productos and not extras:
+        if not productos and not extras and not estimados:
             st.warning("Elige al menos un producto para calcular tu lista.")
+            st.stop()
+        repetidos = sorted(set(estimados) & {x["Producto"] for x in extras})
+        if repetidos:
+            st.error(f"{', '.join(lg.nombre(p) for p in repetidos)} ya se estima arriba. "
+                     "Quítalo de la tabla de Otros productos o del cuadro de cantidad estimada.")
             st.stop()
         try:
             df, total, ev = lg.calcular_lista(productos, escenario, integrantes, existencias, precios, presupuesto)
+            df, total, ev = lg.agregar_estimados(df, total, presupuesto, estimados, escenario, integrantes, despensa)
             df, total, ev = lg.agregar_extras(df, total, presupuesto, extras, despensa)
         except ValueError as e:
             st.error(str(e))

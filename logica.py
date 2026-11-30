@@ -11,6 +11,7 @@ import pandas as pd
 import catalogo
 import funciones_calculo as fc
 import matrices_feria as mf
+from consumo_otros import CONSUMO_OTROS
 from precios_otros import PRECIOS_OTROS
 
 PRODUCTOS = catalogo.PRODUCTOS
@@ -98,12 +99,41 @@ def agregar_extras(df, total, presupuesto, extras, existencias=None):
         filas.append({"Producto": producto, "Unidad": unidad, "Necesito": cantidad,
                       "En casa": en_casa, "Comprar": comprar,
                       "Precio": precio, "Subtotal": fc.calcular_subtotal(comprar, precio)})
+    return _sumar_filas(df, total, presupuesto, filas)
+
+
+def _sumar_filas(df, total, presupuesto, filas):
+    """Agrega filas nuevas a la lista y recalcula total y presupuesto."""
     if not filas:
         return df, total, fc.evaluar_presupuesto(total, presupuesto)
     nuevas = pd.DataFrame(filas)
     df = nuevas if df.empty else pd.concat([df, nuevas], ignore_index=True)
     total = fc.calcular_total([total] + [f["Subtotal"] for f in filas])
     return df, total, fc.evaluar_presupuesto(total, presupuesto)
+
+
+def agregar_estimados(df, total, presupuesto, seleccion, escenario, integrantes, existencias=None):
+    """Otros productos CON consumo estimado (consumo_otros.py): calcula cuánto necesita el hogar
+    igual que con los productos del catálogo (Jazmin): c * x, menos la despensa, redondeado hacia arriba."""
+    existencias = existencias or {}
+    if escenario not in ESCENARIOS:
+        raise ValueError(f"Escenario desconocido: {escenario!r}.")
+    if integrantes < 1:
+        raise ValueError("El hogar debe tener al menos 1 integrante.")
+    col = ESCENARIOS.index(escenario)
+    filas = []
+    for producto in dict.fromkeys(seleccion):  # sin repetidos
+        if producto not in CONSUMO_OTROS or producto not in PRECIOS_OTROS:
+            raise ValueError(f"No hay una estimación de consumo para {producto}.")
+        unidad = "kg" if producto.endswith("(kg)") else "unidades"
+        necesaria = round(fc.calcular_cantidad_semanal(CONSUMO_OTROS[producto][col], integrantes), 4)
+        en_casa = float(existencias.get(producto, 0))
+        comprar = fc.redondear_compra(fc.descontar_existencias(necesaria, en_casa), unidad)
+        precio = PRECIOS_OTROS[producto]
+        filas.append({"Producto": producto, "Unidad": unidad, "Necesito": necesaria,
+                      "En casa": en_casa, "Comprar": comprar,
+                      "Precio": precio, "Subtotal": fc.calcular_subtotal(comprar, precio)})
+    return _sumar_filas(df, total, presupuesto, filas)
 
 
 def despensa_otros(filas, actual):
