@@ -162,7 +162,7 @@ if pagina == "Planificar compra":
         opciones = lg.productos_de(cats)
         productos = st.multiselect("Productos", opciones, default=opciones[:8], format_func=lg.nombre)
         estimados = st.multiselect("Otros productos con cantidad estimada", list(lg.CONSUMO_OTROS),
-                                   default=list(lg.CONSUMO_OTROS), format_func=lg.nombre,
+                                   default=[], format_func=lg.nombre,
                                    help="Calculamos cuánto necesita tu hogar, igual que con los productos de arriba.")
         st.markdown("**Otros productos (escribe los que quieras)**")
         st.caption("Elige el producto y anota la cantidad total. El precio se pone solo "
